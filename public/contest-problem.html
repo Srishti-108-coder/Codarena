@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contest Problem - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+<link rel="stylesheet" href="/css/style.css">\n  <link rel="stylesheet" href="/css/editor-fix.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link active">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <div id="timer-banner" style="display: none;">
+    <span id="timer-text"></span>
+  </div>
+
+  <div id="practice-banner" style="display: none; background: var(--warning); color: #000; text-align: center; padding: 8px; font-weight: 600;">
+    📝 Practice Mode — Your submissions won't affect ratings
+  </div>
+
+<div class="editor-layout">
+    <div class="problem-panel">
+      <div id="problem-loading" class="loading"><div class="spinner"></div></div>
+      <div id="problem-content" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <div>
+            <span id="problem-label" style="color: var(--accent); font-weight: 700; font-size: 0.9rem;"></span>
+            <h1 id="problem-title" style="font-size: 1.5rem; margin-top: 4px;"></h1>
+          </div>
+          <span id="problem-difficulty" class="badge"></span>
+        </div>
+        <div id="problem-tags" style="margin-bottom: 20px;"></div>
+        <div id="problem-description" style="line-height: 1.8; margin-bottom: 24px;"></div>
+        <div id="problem-examples"></div>
+        <div id="problem-constraints" style="margin-top: 24px; padding: 16px; background: var(--bg-secondary); border-radius: var(--radius);"></div>
+      </div>
+    </div>
+
+<div class="code-panel">
+      <div class="editor-toolbar">
+        <select id="language-select" class="form-input" style="width: 150px; padding: 8px 12px;">
+          <option value="javascript">JavaScript</option>
+        </select>
+        <div class="editor-actions">
+          <button class="btn btn-secondary btn-sm" onclick="runCode()">▶ Run Code</button>
+          <button class="btn btn-primary btn-sm" onclick="submitCode()">Submit</button>
+        </div>
+      </div>
+      <div id="monaco-editor"></div>
+      <textarea id="fallback-editor" style="display:none; flex:1; min-height:0; width:100%; background:var(--bg-primary); color:var(--text-primary); border:none; padding:16px; font-family:'JetBrains Mono', 'Fira Code', monospace; font-size:14px; resize:none; outline:none;"></textarea>
+<div class="test-panel" id="test-panel">
+        <div class="panel-resizer" id="panel-resizer"></div>
+        <div class="test-tabs">
+          <button class="test-tab active" id="tab-testcase" onclick="switchTab('testcase')">Testcase</button>
+          <button class="test-tab" id="tab-result" onclick="switchTab('result')">Result</button>
+          <button class="test-tab" id="tab-console" onclick="switchTab('console')">Console</button>
+        </div>
+        <div class="test-content" id="testcase-panel">
+          <div id="test-case-list"></div>
+        </div>
+        <div class="test-content" id="result-panel" style="display: none;">
+          <div id="result-content"></div>
+        </div>
+        <div class="test-content" id="console-panel" style="display: none;">
+          <div class="terminal" id="console-output">// Output will appear here...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const contestId = urlParams.get('contest');
+    const currentSlug = urlParams.get('slug');
+    const problemLabel = urlParams.get('label') || '?';
+    const isPractice = urlParams.get('practice') === '1';
+
+    let editor;
+    let problem = null;
+    let contestData = null;
+    let timerInterval = null;
+
+    const defaultCode = "// Write your solution here\n// Use readLine() to read input\n";
+    const fallbackEditor = document.getElementById('fallback-editor');
+    const monacoContainer = document.getElementById('monaco-editor');
+
+function initFallbackEditor() {
+      monacoContainer.style.display = 'none';
+      fallbackEditor.style.display = 'flex';
+      fallbackEditor.value = defaultCode;
+      // Use flex to fill available space
+      fallbackEditor.style.flex = '1';
+      fallbackEditor.style.minHeight = '0';
+      fallbackEditor.style.height = 'auto';
+      fallbackEditor.style.width = '100%';
+      editor = {
+        getValue: () => fallbackEditor.value,
+        setValue: (v) => { fallbackEditor.value = v; }
+      };
+      // Trigger resize after init
+      setTimeout(() => {
+        window.dispatchEvent(new Event('resize'));
+      }, 100);
+    }
+
+    if (typeof require === 'undefined') {
+      initFallbackEditor();
+    } else {
+      require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }});
+require(['vs/editor/editor.main'], function() {
+        editor = monaco.editor.create(monacoContainer, {
+          value: defaultCode,
+          language: 'javascript',
+          theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'vs-light' : 'vs-dark',
+          automaticLayout: true,
+          minimap: { enabled: false },
+          fontSize: 14,
+          fontFamily: 'JetBrains Mono, Fira Code, monospace',
+          scrollBeyondLastLine: false,
+          roundedSelection: false,
+          padding: { top: 16 }
+        });
+        // Monaco resize observer
+        const resizeObserver = new ResizeObserver(() => {
+          editor.layout();
+        });
+        resizeObserver.observe(document.querySelector('.code-panel'));
+      }, function(err) {
+        console.error('Monaco editor failed to load:', err);
+        initFallbackEditor();
+      });
+    }
+
+    async function loadContestAndProblem() {
+      if (!contestId || !currentSlug) {
+        window.location.href = '/contests.html';
+        return;
+      }
+
+      try {
+        contestData = await api(`/contests/${contestId}`);
+        problem = await api(`/problems/${currentSlug}`);
+
+        document.getElementById('problem-loading').style.display = 'none';
+        document.getElementById('problem-content').style.display = 'block';
+
+        document.getElementById('problem-label').textContent = `Contest Problem ${problemLabel}`;
+        document.getElementById('problem-title').textContent = problem.title;
+        document.getElementById('problem-difficulty').textContent = problem.difficulty;
+        document.getElementById('problem-difficulty').className = `badge ${getDifficultyColor(problem.difficulty)}`;
+
+        document.getElementById('problem-tags').innerHTML = problem.tags.split(',').map(t =>
+          `<span class="problem-tag">${t.trim()}</span>`
+        ).join('');
+
+        document.getElementById('problem-description').innerHTML = problem.description.replace(/\n/g, '<br>');
+
+        const examples = JSON.parse(problem.examples);
+        document.getElementById('problem-examples').innerHTML = examples.map((ex, i) => `
+          <div style="margin-bottom: 20px;">
+            <h4 style="margin-bottom: 8px; color: var(--text-secondary);">Example ${i + 1}:</h4>
+            <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--radius); font-family: monospace; font-size: 0.9rem;">
+              <div style="margin-bottom: 8px;"><strong style="color: var(--accent);">Input:</strong> ${ex.input}</div>
+              <div style="margin-bottom: 8px;"><strong style="color: var(--success);">Output:</strong> ${ex.output}</div>
+              ${ex.explanation ? `<div><strong style="color: var(--text-secondary);">Explanation:</strong> ${ex.explanation}</div>` : ''}
+            </div>
+        `).join('');
+
+        document.getElementById('problem-constraints').innerHTML = `
+          <h4 style="margin-bottom: 8px; color: var(--text-secondary);">Constraints:</h4>
+          <pre style="font-family: monospace; font-size: 0.85rem; white-space: pre-wrap;">${problem.constraints}</pre>
+        `;
+
+        const tests = JSON.parse(problem.sample_tests);
+        document.getElementById('test-case-list').innerHTML = tests.map((t, i) => `
+          <div style="margin-bottom: 12px; padding: 12px; background: var(--bg-secondary); border-radius: 8px;">
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">Input:</div>
+            <pre style="font-family: monospace; font-size: 0.85rem; margin: 0;">${t.input}</pre>
+          </div>
+        `).join('');
+
+        setupTimer();
+        if (isPractice) {
+          document.getElementById('practice-banner').style.display = 'block';
+        }
+      } catch (e) {
+        document.getElementById('problem-loading').innerHTML = '<p class="card-text">Failed to load problem</p>';
+      }
+    }
+
+    function setupTimer() {
+      const banner = document.getElementById('timer-banner');
+      const text = document.getElementById('timer-text');
+
+      if (!contestData || contestData.status !== 'ongoing') {
+        banner.style.display = 'none';
+        return;
+      }
+
+      banner.style.display = 'flex';
+
+      function update() {
+        const now = new Date();
+        const end = new Date(contestData.end_time);
+        const diff = end - now;
+        if (diff <= 0) {
+          text.textContent = 'Contest has ended';
+          clearInterval(timerInterval);
+          return;
+        }
+        const m = Math.floor(diff / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        text.textContent = `🔴 Live — ${m}m ${s}s remaining | ${contestData.title}`;
+      }
+
+      update();
+      timerInterval = setInterval(update, 1000);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.test-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.test-content').forEach(c => c.style.display = 'none');
+      const tabEl = document.getElementById('tab-' + tab);
+      if (tabEl) tabEl.classList.add('active');
+      document.getElementById(tab + '-panel').style.display = 'block';
+    }
+
+    async function runCode() {
+      if (!isLoggedIn()) {
+        showToast('Please sign in to run code', 'error');
+        window.location.href = '/login.html';
+        return;
+      }
+
+      const code = editor.getValue();
+      const outputEl = document.getElementById('console-output');
+      outputEl.textContent = 'Running...';
+      switchTab('console');
+
+      try {
+        const result = await api(`/submissions/run/${currentSlug}`, {
+          method: 'POST',
+          body: JSON.stringify({ code, language: 'javascript' })
+        });
+
+        outputEl.textContent = result.results.map((r, i) =>
+          `Test ${i + 1}: ${r.passed ? '✅ PASSED' : '❌ FAILED'}\nInput: ${r.input}\nExpected: ${r.expected}\nActual: ${r.actual}\n`
+        ).join('\n');
+
+        document.getElementById('result-content').innerHTML = `
+          <div style="text-align: center; padding: 20px;">
+            <div style="font-size: 2rem; margin-bottom: 12px;">${result.status === 'Accepted' ? '✅' : result.status === 'Wrong Answer' ? '❌' : '⚠️'}</div>
+            <div style="font-size: 1.2rem; font-weight: 700; margin-bottom: 8px;" class="${result.status === 'Accepted' ? 'status-accepted' : 'status-wa'}">${result.status}</div>
+            <div style="color: var(--text-secondary);">${result.passed} / ${result.total} test cases passed</div>
+            <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 8px;">Runtime: ${result.runtime_ms}ms</div>
+        `;
+        switchTab('result');
+      } catch (e) {
+        outputEl.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    async function submitCode() {
+      if (!isLoggedIn()) {
+        showToast('Please sign in to submit', 'error');
+        window.location.href = '/login.html';
+        return;
+      }
+
+      const code = editor.getValue();
+      const outputEl = document.getElementById('console-output');
+      outputEl.textContent = 'Submitting...';
+      switchTab('console');
+
+      try {
+        const result = await api(`/contests/${contestId}/submit/${currentSlug}`, {
+          method: 'POST',
+          body: JSON.stringify({ code, language: 'javascript' })
+        });
+
+        outputEl.textContent = `Submission ${result.submission_id}\nStatus: ${result.status}\nPassed: ${result.passed}/${result.total}\nRuntime: ${result.runtime_ms}ms`;
+
+        document.getElementById('result-content').innerHTML = `
+          <div style="text-align: center; padding: 20px;">
+            <div style="font-size: 2rem; margin-bottom: 12px;">${result.status === 'Accepted' ? '🎉' : result.status === 'Wrong Answer' ? '❌' : '⚠️'}</div>
+            <div style="font-size: 1.2rem; font-weight: 700; margin-bottom: 8px;" class="${result.status === 'Accepted' ? 'status-accepted' : 'status-wa'}">${result.status}</div>
+            <div style="color: var(--text-secondary);">${result.passed} / ${result.total} hidden tests passed</div>
+            <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 8px;">Runtime: ${result.runtime_ms}ms</div>
+        `;
+
+        switchTab('result');
+        showToast(result.status === 'Accepted' ? 'Solution Accepted! 🎉' : `Status: ${result.status}`, result.status === 'Accepted' ? 'success' : 'info');
+      } catch (e) {
+        outputEl.textContent = 'Error: ' + e.message;
+      }
+    }
+
+loadContestAndProblem();
+
+    // Panel resizer functionality
+    (function() {
+      const resizer = document.getElementById('panel-resizer');
+      const testPanel = document.getElementById('test-panel');
+      if (!resizer || !testPanel) return;
+
+      let isResizing = false;
+      let startY, startHeight;
+
+      resizer.addEventListener('mousedown', function(e) {
+        isResizing = true;
+        startY = e.clientY;
+        startHeight = testPanel.offsetHeight;
+        resizer.classList.add('active');
+        document.body.style.cursor = 'row-resize';
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+      });
+
+      document.addEventListener('mousemove', function(e) {
+        if (!isResizing) return;
+        const deltaY = e.clientY - startY;
+        const newHeight = Math.min(Math.max(startHeight + deltaY, 100), window.innerHeight * 0.6);
+        testPanel.style.height = newHeight + 'px';
+        if (editor && editor.layout) {
+          setTimeout(() => editor.layout(), 0);
+        }
+      });
+
+      document.addEventListener('mouseup', function() {
+        if (isResizing) {
+          isResizing = false;
+          resizer.classList.remove('active');
+          document.body.style.cursor = '';
+          document.body.style.userSelect = '';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

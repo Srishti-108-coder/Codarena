@@ -1,0 +1,320 @@
+0000<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <div class="container" style="padding-top: 40px;">
+    <div id="profile-loading" class="loading"><div class="spinner"></div>
+    <div id="profile-content" style="display: none;">
+      <div class="grid grid-2" style="margin-bottom: 40px;">
+        <div class="card" style="display: flex; align-items: center; gap: 24px;">
+          <img id="profile-avatar" src="" alt="avatar" style="width: 100px; height: 100px; border-radius: 50%; border: 3px solid var(--accent);">
+          <div>
+            <h2 id="profile-username" style="font-size: 1.75rem; margin-bottom: 4px;"></h2>
+            <p id="profile-email" style="color: var(--text-secondary); margin-bottom: 12px;"></p>
+            <p id="profile-joined" style="color: var(--text-secondary); font-size: 0.85rem;"></p>
+          </div>
+        <div class="grid grid-2">
+          <div class="card" style="text-align: center;">
+            <div id="profile-rating" style="font-size: 2.5rem; font-weight: 800; color: var(--accent);"></div>
+            <div style="color: var(--text-secondary);">Rating</div>
+          <div class="card" style="text-align: center;">
+            <div id="profile-solved" style="font-size: 2.5rem; font-weight: 800; color: var(--success);"></div>
+            <div style="color: var(--text-secondary);">Solved</div>
+        </div>
+
+      <h3 class="section-title">Contest History</h3>
+      <div id="contest-history-list" style="margin-bottom: 48px;">
+        <div class="loading"><div class="spinner"></div>
+      </div>
+
+      <h3 class="section-title">Recent Submissions</h3>
+      <div id="submissions-list">
+        <div class="loading"><div class="spinner"></div>
+      </div>
+
+      <!-- AI Weakness Detector -->
+      <div style="margin-top: 48px;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+          <h3 class="section-title" style="margin-bottom: 0;">🧠 AI Weakness Detector</h3>
+          <button class="btn btn-sm btn-primary" onclick="loadWeaknessReport()">Generate Report</button>
+        </div>
+        <p class="section-subtitle" style="margin-bottom: 16px;">Discover your weak topics and get a personalised revision plan.</p>
+        <div id="weakness-loading" style="display: none;"><div class="loading"><div class="spinner"></div></div>
+        <div id="weakness-content" style="display: none;">
+          <!-- Overview Stats -->
+          <div class="grid grid-4" style="margin-bottom: 24px;">
+            <div class="card" style="text-align: center;">
+              <div id="wd-total" style="font-size: 2rem; font-weight: 800; color: var(--accent);"></div>
+              <div style="color: var(--text-secondary);">Total Submissions</div>
+            <div class="card" style="text-align: center;">
+              <div id="wd-topics" style="font-size: 2rem; font-weight: 800; color: var(--warning);"></div>
+              <div style="color: var(--text-secondary);">Topics Covered</div>
+            <div class="card" style="text-align: center;">
+              <div id="wd-weak" style="font-size: 2rem; font-weight: 800; color: var(--danger);"></div>
+              <div style="color: var(--text-secondary);">Weak Areas</div>
+            <div class="card" style="text-align: center;">
+              <div id="wd-strong" style="font-size: 2rem; font-weight: 800; color: var(--success);"></div>
+              <div style="color: var(--text-secondary);">Strong Areas</div>
+          </div>
+
+          <!-- Heatmap -->
+          <div class="card" style="margin-bottom: 24px;">
+            <h4 style="margin-bottom: 16px; font-size: 1.1rem;">📊 Performance Heatmap by Topic</h4>
+            <div id="heatmap-grid" class="heatmap-grid"></div>
+            <div class="heatmap-legend">
+              <span><span class="legend-box heatmap-strong"></span> Strong (80-100%)</span>
+              <span><span class="legend-box heatmap-moderate"></span> Moderate (50-79%)</span>
+              <span><span class="legend-box heatmap-weak"></span> Weak (1-49%)</span>
+              <span><span class="legend-box heatmap-none"></span> No data</span>
+            </div>
+
+          <!-- Weakness Report -->
+          <div id="weakness-cards" style="margin-bottom: 24px;"></div>
+
+          <!-- 7-Day Revision Plan -->
+          <div class="card">
+            <h4 style="margin-bottom: 16px; font-size: 1.1rem;">📅 7-Day Revision Plan</h4>
+            <div id="revision-plan" class="revision-timeline"></div>
+        </div>
+    </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    if (!isLoggedIn()) {
+      window.location.href = '/login.html';
+    }
+
+    async function loadProfile() {
+      try {
+        const user = await api('/auth/me');
+        document.getElementById('profile-loading').style.display = 'none';
+        document.getElementById('profile-content').style.display = 'block';
+
+        document.getElementById('profile-avatar').src = user.avatar_url;
+        document.getElementById('profile-username').textContent = user.username;
+        document.getElementById('profile-email').textContent = user.email;
+        document.getElementById('profile-joined').textContent = 'Joined ' + formatDate(user.created_at);
+        document.getElementById('profile-rating').textContent = user.rating;
+        document.getElementById('profile-solved').textContent = user.problems_solved;
+
+        loadSubmissions();
+        loadContestHistory();
+      } catch (e) {
+        document.getElementById('profile-loading').innerHTML = '<p class="card-text">Failed to load profile</p>';
+      }
+    }
+
+    async function loadSubmissions() {
+      try {
+        const submissions = await api('/submissions/history?limit=20');
+        const container = document.getElementById('submissions-list');
+
+        if (submissions.length === 0) {
+          container.innerHTML = '<p class="card-text" style="text-align: center; padding: 40px;">No submissions yet</p>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-container">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Problem</th>
+                  <th>Status</th>
+                  <th>Language</th>
+                  <th>Runtime</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${submissions.map(s => `
+                  <tr>
+                    <td><a href="/problem.html?slug=${s.problem_slug}" style="color: var(--accent); text-decoration: none;">${s.problem_title}</a></td>
+                    <td>
+                      <span class="status ${s.status === 'Accepted' ? 'status-accepted' : s.status === 'Wrong Answer' ? 'status-wa' : s.status === 'Time Limit Exceeded' ? 'status-tle' : 'status-re'}">
+                        ${s.status === 'Accepted' ? '✅' : '❌'} ${s.status}
+                      </span>
+                    </td>
+                    <td>${s.language}</td>
+                    <td>${s.runtime_ms || '-'} ms</td>
+                    <td>${formatDate(s.created_at)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        document.getElementById('submissions-list').innerHTML = '<p class="card-text">Failed to load submissions</p>';
+      }
+    }
+
+    async function loadContestHistory() {
+      const container = document.getElementById('contest-history-list');
+      try {
+        const contests = await api('/contests');
+
+        // Find contests the user participated in
+        const participated = [];
+        for (const c of contests) {
+          if (c.status === 'past') {
+            try {
+              const data = await api(`/contests/${c.id}`);
+              if (data.is_registered && data.user_standing) {
+                participated.push({ ...c, standing: data.user_standing });
+              }
+            } catch (e) {}
+          }
+        }
+
+        if (participated.length === 0) {
+          container.innerHTML = '<p class="card-text" style="text-align: center; padding: 40px;">No contest history yet. Join a contest to see your performance here!</p>';
+          return;
+        }
+
+        container.innerHTML = participated.map(c => `
+          <div class="card contest-card" style="margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <h4 style="margin-bottom: 4px;">${c.title}</h4>
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">${c.duration_minutes} min · ${formatDate(c.start_time)}</p>
+              </div>
+              <div style="display: flex; gap: 16px; align-items: center;">
+                <div style="text-align: center;">
+                  <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent);">#${c.standing.rank}</div>
+                  <div style="font-size: 0.75rem; color: var(--text-secondary);">Rank</div>
+                <div style="text-align: center;">
+                  <div style="font-size: 1.5rem; font-weight: 800; color: var(--success);">${c.standing.solved}</div>
+                  <div style="font-size: 0.75rem; color: var(--text-secondary);">Solved</div>
+                <div style="text-align: center;">
+                  <div style="font-size: 1.5rem; font-weight: 800; color: var(--warning);">${c.standing.penalty}</div>
+                  <div style="font-size: 0.75rem; color: var(--text-secondary);">Penalty</div>
+                <a href="/contest.html?id=${c.id}" class="btn btn-sm btn-secondary">View</a>
+              </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        container.innerHTML = '<p class="card-text">Failed to load contest history</p>';
+      }
+    }
+
+    async function loadWeaknessReport() {
+      document.getElementById('weakness-loading').style.display = 'block';
+      document.getElementById('weakness-content').style.display = 'none';
+      try {
+        const report = await api('/ai/weakness-report');
+        document.getElementById('weakness-loading').style.display = 'none';
+        document.getElementById('weakness-content').style.display = 'block';
+
+        if (report.status === 'no_data') {
+          document.getElementById('weakness-content').innerHTML = `
+            <div class="card" style="text-align: center; padding: 40px;">
+              <p class="card-text">${report.message}</p>
+            </div>
+          `;
+          return;
+        }
+
+        // Overview stats
+        document.getElementById('wd-total').textContent = report.totalSubmissions;
+        document.getElementById('wd-topics').textContent = report.heatmap.length;
+        document.getElementById('wd-weak').textContent = report.weaknesses.length;
+        const strongCount = report.heatmap.filter(h => h.successRate >= 80).length;
+        document.getElementById('wd-strong').textContent = strongCount;
+
+        // Heatmap
+        const heatmapContainer = document.getElementById('heatmap-grid');
+        heatmapContainer.innerHTML = report.heatmap.map(h => {
+          let level = 'heatmap-none';
+          if (h.successRate >= 80) level = 'heatmap-strong';
+          else if (h.successRate >= 50) level = 'heatmap-moderate';
+          else if (h.successRate > 0) level = 'heatmap-weak';
+          return `
+            <div class="heatmap-cell ${level}">
+              <div class="heatmap-tag">${h.tag}</div>
+              <div class="heatmap-rate">${h.successRate}%</div>
+              <div class="heatmap-attempts">${h.attempts} attempts</div>
+          `;
+        }).join('');
+
+        // Weakness cards
+        const weaknessContainer = document.getElementById('weakness-cards');
+        if (report.weaknesses.length > 0) {
+          weaknessContainer.innerHTML = `
+            <h4 style="margin-bottom: 16px; font-size: 1.1rem;">⚠️ Key Weaknesses</h4>
+            <div class="grid grid-2">
+              ${report.weaknesses.map(w => `
+                <div class="card weakness-card">
+                  <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                    <span style="font-size: 1.5rem;">🔴</span>
+                    <div>
+                      <div style="font-weight: 700;">${w.tag}</div>
+                      <div style="font-size: 0.8rem; color: var(--text-secondary);">${w.attempts} attempts · ${w.accepted} passed · ${w.failed} failed</div>
+                  </div>
+                  <p class="card-text" style="margin-bottom: 12px;">${w.message}</p>
+                  <div class="performance-bar-bg">
+                    <div class="performance-bar" style="width: ${w.failureRate}%; background: var(--danger);"></div>
+                  <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">${w.failureRate}% failure rate</div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          weaknessContainer.innerHTML = `
+            <div class="card" style="text-align: center; padding: 24px;">
+              <p class="card-text">🎉 Great job! No major weaknesses detected. Keep up the good work!</p>
+            </div>
+          `;
+        }
+
+        // Revision plan
+        const planContainer = document.getElementById('revision-plan');
+        planContainer.innerHTML = report.revisionPlan.map(day => `
+          <div class="revision-day">
+            <div class="revision-day-header">
+              <span class="revision-day-number">Day ${day.day}</span>
+              <span class="revision-day-topic">${day.topic}</span>
+            </div>
+            <p class="revision-day-reason">${day.reason}</p>
+            ${day.recommendedProblems.length > 0 ? `
+              <div class="revision-problems">
+                ${day.recommendedProblems.map(p => `
+                  <a href="/problem.html?slug=${p.slug}" class="revision-problem-link">
+                    <span class="badge badge-${p.difficulty.toLowerCase()}">${p.difficulty}</span>
+                    ${p.title}
+                  </a>
+                `).join('')}
+              </div>
+            ` : '<p class="revision-day-reason" style="margin-top: 4px;">Explore problems in this topic from the problem list.</p>'}
+          </div>
+        `).join('');
+
+      } catch (e) {
+        document.getElementById('weakness-loading').style.display = 'none';
+        document.getElementById('weakness-content').innerHTML = '<p class="card-text">Failed to load weakness report</p>';
+        document.getElementById('weakness-content').style.display = 'block';
+      }
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discuss - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link active">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <div class="container" style="padding-top: 40px;">
+    <div class="grid grid-2" style="align-items: start;">
+      <div>
+        <h2 class="section-title">Community Discussions</h2>
+        <p class="section-subtitle">Share ideas and get help</p>
+        <div id="discussions-list">
+          <div class="loading"><div class="spinner"></div>
+        </div>
+
+      <div class="card" style="position: sticky; top: 88px;">
+        <h3 style="margin-bottom: 16px;">New Discussion</h3>
+        <form id="discussion-form">
+          <div class="form-group">
+            <label class="form-label">Title</label>
+            <input type="text" class="form-input" id="disc-title" placeholder="What's on your mind?">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Content</label>
+            <textarea class="form-input" id="disc-content" rows="4" placeholder="Describe your question or idea..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Post Discussion</button>
+        </form>
+      </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    async function loadDiscussions() {
+      try {
+        const discussions = await api('/community');
+        const container = document.getElementById('discussions-list');
+
+        if (discussions.length === 0) {
+          container.innerHTML = '<p class="card-text" style="text-align: center; padding: 40px;">No discussions yet. Be the first!</p>';
+          return;
+        }
+
+        container.innerHTML = discussions.map(d => `
+          <div class="card discussion-card">
+            <div class="discussion-header">
+              <img src="${d.avatar_url}" alt="" class="discussion-avatar">
+              <div>
+                <div style="font-weight: 600;">${d.username}</div>
+                <div class="discussion-meta">${formatDate(d.created_at)} ${d.problem_title ? `· on <a href="/problem.html?slug=${d.problem_slug}" style="color: var(--accent);">${d.problem_title}</a>` : ''}</div>
+            </div>
+            ${d.title ? `<h4 style="margin-bottom: 8px;">${d.title}</h4>` : ''}
+            <p style="color: var(--text-secondary); line-height: 1.6;">${d.content}</p>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('discussions-list').innerHTML = '<p class="card-text">Failed to load discussions</p>';
+      }
+    }
+
+    document.getElementById('discussion-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isLoggedIn()) {
+        showToast('Please sign in to post', 'error');
+        window.location.href = '/login.html';
+        return;
+      }
+
+      const title = document.getElementById('disc-title').value;
+      const content = document.getElementById('disc-content').value;
+
+      if (!content) {
+        showToast('Content is required', 'error');
+        return;
+      }
+
+      try {
+        await api('/community', {
+          method: 'POST',
+          body: JSON.stringify({ title, content })
+        });
+        showToast('Discussion posted!', 'success');
+        document.getElementById('discussion-form').reset();
+        loadDiscussions();
+      } catch (e) {}
+    });
+
+    loadDiscussions();
+  </script>
+</body>
+</html>

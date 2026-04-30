@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Problems - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link active">Problems</a>
+      <a href="/contests.html" class="nav-link">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+<div class="container" style="padding-top: 40px; height: calc(100vh - 64px); overflow: hidden;">
+    <h2 class="section-title">Problem Set</h2>
+    <p class="section-subtitle">Sharpen your skills with our curated collection</p>
+
+    <div class="filter-bar">
+      <input type="text" id="search-input" placeholder="Search problems..." style="flex: 1; min-width: 200px;">
+      <select id="difficulty-filter">
+        <option value="">All Difficulties</option>
+        <option value="Easy">Easy</option>
+        <option value="Medium">Medium</option>
+        <option value="Hard">Hard</option>
+      </select>
+      <select id="tag-filter">
+        <option value="">All Tags</option>
+      </select>
+    </div>
+
+    <div id="problems-list">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let allProblems = [];
+
+    async function loadProblems() {
+      try {
+        const search = document.getElementById('search-input').value;
+        const difficulty = document.getElementById('difficulty-filter').value;
+        const tag = document.getElementById('tag-filter').value;
+
+        let url = '/problems?limit=100';
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+        if (difficulty) url += `&difficulty=${difficulty}`;
+        if (tag) url += `&tag=${encodeURIComponent(tag)}`;
+
+console.log('🔍 Loading problems:', url);
+        const data = await api(url);
+        console.log('✅ Problems data loaded:', data.problems?.length || data.length || 0, 'problems');
+        
+        allProblems = data.problems || data;
+        renderProblems();
+      } catch (e) {
+        console.error('❌ Problems load failed:', e, url);
+        document.getElementById('problems-list').innerHTML = `<p class="card-text" style="color: #ef4444;">Failed to load problems<br><small>Error: ${e.message}. Check F12 Console & Network tab</small></p>`;
+      }
+    }
+
+    function renderProblems() {
+      const container = document.getElementById('problems-list');
+      if (allProblems.length === 0) {
+        container.innerHTML = '<p class="card-text" style="text-align: center; padding: 40px;">No problems found</p>';
+        return;
+      }
+
+      container.innerHTML = allProblems.map(p => `
+        <a href="/problem.html?slug=${p.slug}" class="problem-row">
+          <div class="problem-info">
+            <h3>${p.title}</h3>
+            <div class="tags">
+              ${p.tags ? p.tags.split(',').map(t => `<span class="problem-tag">${t.trim()}</span>`).join('') : ''}
+            </div>
+          </div>
+          <span class="badge ${getDifficultyColor(p.difficulty)}">${p.difficulty}</span>
+          <span style="color: var(--text-secondary); font-size: 0.85rem;">${formatDate(p.created_at)}</span>
+          <span style="color: var(--accent); font-size: 0.85rem;">Solve →</span>
+        </a>
+      `).join('');
+    }
+
+    async function loadTags() {
+      try {
+        const tags = await api('/problems/tags');
+        const select = document.getElementById('tag-filter');
+        tags.forEach(tag => {
+          const option = document.createElement('option');
+          option.value = tag;
+          option.textContent = tag;
+          select.appendChild(option);
+        });
+      } catch (e) {
+        console.error('Tags load failed:', e);
+      }
+    }
+
+    document.getElementById('search-input').addEventListener('input', debounce(loadProblems, 300));
+    document.getElementById('difficulty-filter').addEventListener('change', loadProblems);
+    document.getElementById('tag-filter').addEventListener('change', loadProblems);
+
+    function debounce(fn, ms) {
+      let timeout;
+      return (...args) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn(...args), ms);
+      };
+    }
+
+    loadTags();
+    loadProblems();
+  </script>
+</body>
+</html>

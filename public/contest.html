@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contest - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link active">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <div id="timer-banner" style="display: none;">
+    <span id="timer-text"></span>
+  </div>
+
+  <div class="container" style="padding-top: 40px;">
+    <div id="contest-loading" class="loading"><div class="spinner"></div>
+    <div id="contest-content" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+            <h2 class="section-title" style="margin: 0;" id="contest-title"></h2>
+            <span id="contest-status-badge" class="badge"></span>
+          </div>
+          <p class="card-text" id="contest-desc"></p>
+        </div>
+        <div id="contest-actions"></div>
+
+      <div class="tabs" style="margin-bottom: 24px;">
+        <button class="tab-btn active" onclick="switchSection('problems')" id="sec-problems">Problems</button>
+        <button class="tab-btn" onclick="switchSection('leaderboard')" id="sec-leaderboard">Leaderboard</button>
+        <button class="tab-btn" onclick="switchSection('editorial')" id="sec-editorial" style="display: none;">Editorial</button>
+        <button class="tab-btn" onclick="switchSection('solutions')" id="sec-solutions" style="display: none;">Solutions</button>
+      </div>
+
+      <div id="section-problems"></div>
+      <div id="section-leaderboard" style="display: none;"></div>
+      <div id="section-editorial" style="display: none;"></div>
+      <div id="section-solutions" style="display: none;"></div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const contestId = urlParams.get('id');
+    const isPractice = urlParams.get('practice') === '1';
+
+    let contestData = null;
+    let currentSection = 'problems';
+    let timerInterval = null;
+
+    if (!contestId) {
+      window.location.href = '/contests.html';
+    }
+
+    function switchSection(sec) {
+      currentSection = sec;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('sec-' + sec).classList.add('active');
+      ['problems', 'leaderboard', 'editorial', 'solutions'].forEach(s => {
+        document.getElementById('section-' + s).style.display = s === sec ? 'block' : 'none';
+      });
+      if (sec === 'leaderboard') loadLeaderboard();
+      if (sec === 'editorial') loadEditorial();
+      if (sec === 'solutions') loadSolutions();
+    }
+
+    async function loadContest() {
+      try {
+        contestData = await api(`/contests/${contestId}`);
+        document.getElementById('contest-loading').style.display = 'none';
+        document.getElementById('contest-content').style.display = 'block';
+
+        document.getElementById('contest-title').textContent = contestData.title;
+        document.getElementById('contest-desc').textContent = contestData.description;
+
+        const statusBadge = document.getElementById('contest-status-badge');
+        statusBadge.textContent = contestData.status;
+        statusBadge.className = `badge ${contestData.status === 'ongoing' ? 'badge-hard' : contestData.status === 'upcoming' ? 'badge-medium' : 'badge-easy'}`;
+
+        renderActions();
+        renderProblems();
+        setupTimer();
+
+        if (contestData.status === 'past' || isPractice) {
+          document.getElementById('sec-editorial').style.display = 'inline-block';
+          document.getElementById('sec-solutions').style.display = 'inline-block';
+        }
+
+        if (contestData.status === 'ongoing') {
+          setInterval(() => loadLeaderboard(true), 15000);
+        }
+      } catch (e) {
+        document.getElementById('contest-loading').innerHTML = '<p class="card-text">Failed to load contest</p>';
+      }
+    }
+
+    function renderActions() {
+      const actions = document.getElementById('contest-actions');
+      if (!actions) return;
+
+      if (contestData.status === 'upcoming') {
+        if (contestData.is_registered) {
+          actions.innerHTML = '<span class="badge badge-medium">✅ Registered</span>';
+        } else {
+          actions.innerHTML = `<button class="btn btn-primary" onclick="registerForContest()">Register</button>`;
+        }
+      } else if (contestData.status === 'ongoing') {
+        if (!contestData.is_registered) {
+          actions.innerHTML = `<button class="btn btn-primary" onclick="registerForContest()">Register & Join</button>`;
+        } else {
+          actions.innerHTML = `<span class="badge badge-hard">🔴 Live</span>`;
+        }
+      } else {
+        if (isPractice) {
+          actions.innerHTML = `<span class="badge badge-medium">Practice Mode</span>`;
+        } else {
+          actions.innerHTML = `<a href="/contest.html?id=${contestId}&practice=1" class="btn btn-primary">Practice</a>`;
+        }
+      }
+    }
+
+    function renderProblems() {
+      const container = document.getElementById('section-problems');
+      const problems = contestData.problems || [];
+      const labels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+      if (problems.length === 0) {
+        container.innerHTML = '<p class="card-text">No problems available</p>';
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="grid grid-1" style="gap: 12px;">
+          ${problems.map((p, i) => `
+            <a href="/contest-problem.html?contest=${contestId}&slug=${p.slug}&label=${labels[i] || i + 1}${isPractice ? '&practice=1' : ''}" class="problem-row" style="text-decoration: none;">
+              <div class="problem-info">
+                <h3>${labels[i] || i + 1}. ${p.title}</h3>
+                <div class="tags">
+                  <span class="problem-tag">${p.difficulty}</span>
+                </div>
+              <span class="badge ${getDifficultyColor(p.difficulty)}">${p.difficulty}</span>
+              <span style="color: var(--accent); font-size: 0.85rem;">Solve →</span>
+            </a>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    async function registerForContest() {
+      if (!isLoggedIn()) {
+        showToast('Please sign in to register', 'error');
+        window.location.href = '/login.html';
+        return;
+      }
+      try {
+        await api(`/contests/${contestId}/register`, { method: 'POST' });
+        showToast('Registered successfully!', 'success');
+        loadContest();
+      } catch (e) {}
+    }
+
+    function setupTimer() {
+      const banner = document.getElementById('timer-banner');
+      const text = document.getElementById('timer-text');
+
+      if (contestData.status !== 'ongoing') {
+        banner.style.display = 'none';
+        return;
+      }
+
+      banner.style.display = 'flex';
+
+      function update() {
+        const now = new Date();
+        const end = new Date(contestData.end_time);
+        const diff = end - now;
+        if (diff <= 0) {
+          text.textContent = 'Contest has ended';
+          clearInterval(timerInterval);
+          return;
+        }
+        const m = Math.floor(diff / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        text.textContent = `🔴 Live Contest — ${m}m ${s}s remaining`;
+      }
+
+      update();
+      timerInterval = setInterval(update, 1000);
+    }
+
+    async function loadLeaderboard(silent = false) {
+      if (!silent) {
+        document.getElementById('section-leaderboard').innerHTML = '<div class="loading"><div class="spinner"></div>';
+      }
+      try {
+        const data = await api(`/contests/${contestId}/leaderboard`);
+        const container = document.getElementById('section-leaderboard');
+
+        if (data.leaderboard.length === 0) {
+          container.innerHTML = '<p class="card-text" style="text-align: center; padding: 40px;">No submissions yet</p>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-container">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>User</th>
+                  <th>Solved</th>
+                  <th>Penalty</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.leaderboard.map(row => `
+                  <tr>
+                    <td><span class="leaderboard-rank ${row.rank <= 3 ? `rank-${row.rank}` : ''}">${row.rank <= 3 ? ['🥇','🥈','🥉'][row.rank-1] : `#${row.rank}`}</span></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 12px;">
+                        <img src="${row.avatar_url}" alt="" style="width: 32px; height: 32px; border-radius: 50%;">
+                        <span style="font-weight: 600;">${row.username}</span>
+                      </div>
+                    </td>
+                    <td style="font-weight: 700; color: var(--success);">${row.solved}</td>
+                    <td style="color: var(--text-secondary);">${row.penalty}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        if (!silent) document.getElementById('section-leaderboard').innerHTML = '<p class="card-text">Failed to load leaderboard</p>';
+      }
+    }
+
+    async function loadEditorial() {
+      const container = document.getElementById('section-editorial');
+      container.innerHTML = '<div class="loading"><div class="spinner"></div>';
+      try {
+        const data = await api(`/contests/${contestId}/editorial`);
+        container.innerHTML = `
+          <div class="card" style="margin-bottom: 16px;">
+            <h3 style="margin-bottom: 12px; color: var(--accent);">Contest Editorial</h3>
+            <p class="card-text">${data.editorial}</p>
+          </div>
+          ${data.problem_editorials.map(pe => `
+            <div class="card" style="margin-bottom: 16px;">
+              <h4 style="margin-bottom: 8px;">${pe.title}</h4>
+              <p class="card-text">${pe.editorial}</p>
+              <a href="/contest-problem.html?contest=${contestId}&slug=${pe.slug}&label=${pe.problem_id}${isPractice ? '&practice=1' : ''}" class="btn btn-sm btn-secondary">View Problem</a>
+            </div>
+          `).join('')}
+        `;
+      } catch (e) {
+        container.innerHTML = '<p class="card-text">Failed to load editorial</p>';
+      }
+    }
+
+    async function loadSolutions() {
+      const container = document.getElementById('section-solutions');
+      container.innerHTML = '<div class="loading"><div class="spinner"></div>';
+
+      const problems = contestData.problems || [];
+      let html = '';
+
+      for (const p of problems) {
+        try {
+          const data = await api(`/contests/${contestId}/solutions/${p.id}`);
+          html += `
+            <div class="card" style="margin-bottom: 24px;">
+              <h4 style="margin-bottom: 16px;">${p.title} — Accepted Solutions</h4>
+              ${data.solutions.length === 0 ? '<p class="card-text">No accepted solutions yet</p>' :
+                data.solutions.map(s => `
+                  <div style="margin-bottom: 16px; padding: 16px; background: var(--bg-secondary); border-radius: var(--radius);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                      <div style="display: flex; align-items: center; gap: 8px;">
+                        <img src="${s.avatar_url}" alt="" style="width: 24px; height: 24px; border-radius: 50%;">
+                        <span style="font-weight: 600;">${s.username}</span>
+                      </div>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">${s.language} · ${s.runtime_ms}ms</span>
+                    </div>
+                    <pre style="margin: 0; font-size: 0.8rem; overflow-x: auto;"><code>${escapeHtml(s.code)}</code></pre>
+                  </div>
+                `).join('')
+              }
+            </div>
+          `;
+        } catch (e) {
+          html += `<div class="card" style="margin-bottom: 16px;"><p class="card-text">Failed to load solutions for ${p.title}</p></div>`;
+        }
+      }
+
+      container.innerHTML = html;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    loadContest();
+  </script>
+</body>
+</html>

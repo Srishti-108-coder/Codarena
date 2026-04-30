@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeArena - Competitive Coding Platform</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1>Master Your Coding Skills</h1>
+      <p>Practice on curated problems, compete with developers worldwide, and track your progress with detailed analytics.</p>
+      <div style="display: flex; gap: 16px; justify-content: center;">
+        <a href="/problems.html" class="btn btn-primary" style="font-size: 1.1rem; padding: 14px 32px;">Start Coding</a>
+        <a href="/contests.html" class="btn btn-secondary" style="font-size: 1.1rem; padding: 14px 32px;">Join Contest</a>
+      </div>
+  </section>
+
+  <section class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-value" id="stat-problems">12</div>
+      <div class="stat-label">Problems</div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-users">2</div>
+      <div class="stat-label">Developers</div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-submissions">0</div>
+      <div class="stat-label">Submissions</div>
+    <div class="stat-item">
+      <div class="stat-value">24/7</div>
+      <div class="stat-label">Online Judge</div>
+  </section>
+
+  <section class="container" style="padding: 60px 24px;">
+    <h2 class="section-title">Featured Problems</h2>
+    <p class="section-subtitle">Hand-picked problems to get you started</p>
+    <div class="grid grid-3" id="featured-problems">
+      <div class="loading"><div class="spinner"></div>
+  </section>
+
+  <section class="container" style="padding: 40px 24px; background: var(--bg-secondary); border-radius: var(--radius); margin-bottom: 40px;">
+    <div class="grid grid-2" style="align-items: center;">
+      <div>
+        <h2 class="section-title">Why CodeArena?</h2>
+        <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 20px;">
+          <div class="card" style="padding: 20px;">
+            <h3 style="color: var(--accent); margin-bottom: 8px;">🚀 Real-time Execution</h3>
+            <p class="card-text">Run your code against multiple test cases instantly with our secure sandbox environment.</p>
+          </div>
+          <div class="card" style="padding: 20px;">
+            <h3 style="color: var(--accent); margin-bottom: 8px;">📊 Detailed Analytics</h3>
+            <p class="card-text">Track your progress, analyze your strengths, and improve with personalized insights.</p>
+          </div>
+          <div class="card" style="padding: 20px;">
+            <h3 style="color: var(--accent); margin-bottom: 8px;">🏆 Global Leaderboard</h3>
+            <p class="card-text">Compete with developers worldwide and climb the rankings with every problem you solve.</p>
+          </div>
+          <div class="card" style="padding: 20px;">
+            <h3 style="color: var(--accent); margin-bottom: 8px;">⏱️ Live Contests</h3>
+            <p class="card-text">Timed contests with real-time leaderboards, editorial unlocks, and practice mode for past contests.</p>
+          </div>
+      <div style="text-align: center;">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 32px; font-family: monospace; text-align: left; font-size: 0.85rem; line-height: 1.8;">
+          <span style="color: var(--accent)">function</span> <span style="color: #f59e0b">solve</span>() {<br>
+          &nbsp;&nbsp;<span style="color: var(--text-secondary)">// Your journey starts here</span><br>
+          &nbsp;&nbsp;<span style="color: var(--accent)">const</span> passion = <span style="color: var(--success)">Infinity</span>;<br>
+          &nbsp;&nbsp;<span style="color: var(--accent)">const</span> dedication = <span style="color: var(--success)">true</span>;<br>
+          &nbsp;&nbsp;<br>
+          &nbsp;&nbsp;<span style="color: var(--accent)">while</span> (dedication) {<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;learn();<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;practice();<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;improve();<br>
+          &nbsp;&nbsp;}<br>
+          &nbsp;&nbsp;<br>
+          &nbsp;&nbsp;<span style="color: var(--accent)">return</span> <span style="color: var(--success)">"Success"</span>;<br>
+          }
+        </div>
+  </section>
+
+  <footer style="text-align: center; padding: 40px 24px; border-top: 1px solid var(--border-color); color: var(--text-secondary);">
+    <p>⚡ CodeArena - Built for developers who love to code</p>
+  </footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    async function loadStats() {
+      try {
+        const data = await api('/problems?limit=1');
+        const problems = data.problems || data;
+        document.getElementById('stat-problems').textContent = problems.length || 12;
+      } catch (e) {}
+    }
+
+    async function loadFeatured() {
+      try {
+        const data = await api('/problems?limit=6');
+        const problems = data.problems || data;
+        const container = document.getElementById('featured-problems');
+        container.innerHTML = problems.map(p => `
+          <a href="/problem.html?slug=${p.slug}" class="card" style="text-decoration: none; color: inherit;">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px;">
+              <h3 style="font-size: 1rem;">${p.title}</h3>
+              <span class="badge ${getDifficultyColor(p.difficulty)}">${p.difficulty}</span>
+            </div>
+            <p class="card-text" style="margin-bottom: 12px;">${p.description ? p.description.substring(0, 100) : ''}...</p>
+            <div class="tags">
+              ${p.tags ? p.tags.split(',').map(t => `<span class="problem-tag">${t.trim()}</span>`).join('') : ''}
+            </div>
+          </a>
+        `).join('');
+      } catch (e) {
+        document.getElementById('featured-problems').innerHTML = '<p class="card-text">Failed to load problems</p>';
+      }
+    }
+
+    loadStats();
+    loadFeatured();
+  </script>
+</body>
+</html>

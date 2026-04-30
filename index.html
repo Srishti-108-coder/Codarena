@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>CodeArena Mini</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h1>💻 CodeArena Mini</h1>
+
+<div class="container">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h3>Problems</h3>
+    <ul id="problemList"></ul>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+    <h2 id="title">Select a Problem</h2>
+    <p id="description"></p>
+
+    <textarea id="code" placeholder="Write your code here..."></textarea>
+
+    <button onclick="runCode()">Run Code</button>
+
+    <h3>Output:</h3>
+    <pre id="output"></pre>
+  </div>
+
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

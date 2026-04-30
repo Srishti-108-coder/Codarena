@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leaderboard - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link">Contests</a>
+      <a href="/leaderboard.html" class="nav-link active">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <div class="container" style="padding-top: 40px;">
+    <h2 class="section-title">Global Leaderboard</h2>
+    <p class="section-subtitle">Top performers ranked by rating</p>
+
+    <div id="leaderboard-content">
+      <div class="loading"><div class="spinner"></div>
+    </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    async function loadLeaderboard() {
+      try {
+        const data = await api('/leaderboard');
+        const container = document.getElementById('leaderboard-content');
+
+        if (data.users.length === 0) {
+          container.innerHTML = '<p class="card-text" style="text-align: center; padding: 40px;">No users yet</p>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-container">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>User</th>
+                  <th>Rating</th>
+                  <th>Solved</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.users.map((u, i) => `
+                  <tr>
+                    <td>
+                      <span class="leaderboard-rank ${u.rank <= 3 ? `rank-${u.rank}` : ''}">
+                        ${u.rank <= 3 ? ['🥇', '🥈', '🥉'][u.rank - 1] : `#${u.rank}`}
+                      </span>
+                    </td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 12px;">
+                        <img src="${u.avatar_url}" alt="" style="width: 36px; height: 36px; border-radius: 50%;">
+                        <span style="font-weight: 600;">${u.username}</span>
+                      </div>
+                    </td>
+                    <td style="font-weight: 700; color: var(--accent);">${u.rating}</td>
+                    <td style="color: var(--success); font-weight: 600;">${u.problems_solved}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        document.getElementById('leaderboard-content').innerHTML = '<p class="card-text">Failed to load leaderboard</p>';
+      }
+    }
+
+    loadLeaderboard();
+  </script>
+</body>
+</html>

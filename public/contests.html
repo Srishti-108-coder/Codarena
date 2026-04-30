@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contests - CodeArena</title>
+  <script>(function(){const t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">⚡ CodeArena</a>
+    <div class="nav-links">
+      <a href="/problems.html" class="nav-link">Problems</a>
+      <a href="/contests.html" class="nav-link active">Contests</a>
+      <a href="/leaderboard.html" class="nav-link">Leaderboard</a>
+      <a href="/discuss.html" class="nav-link">Discuss</a>
+      <a href="/notes.html" class="nav-link">Notes</a>
+    </div>
+    <div class="nav-user" id="nav-user"></div>
+  </nav>
+
+  <div class="container" style="padding-top: 40px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+      <div>
+        <h2 class="section-title">Live Contests</h2>
+        <p class="section-subtitle">Compete in timed contests and climb the rankings</p>
+      </div>
+
+    <div class="tabs" style="margin-bottom: 24px;">
+      <button class="tab-btn active" onclick="switchTab('all')" id="tab-all">All</button>
+      <button class="tab-btn" onclick="switchTab('ongoing')" id="tab-ongoing">Ongoing</button>
+      <button class="tab-btn" onclick="switchTab('upcoming')" id="tab-upcoming">Upcoming</button>
+      <button class="tab-btn" onclick="switchTab('past')" id="tab-past">Past</button>
+    </div>
+
+    <div id="contests-list">
+      <div class="loading"><div class="spinner"></div>
+    </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let allContests = [];
+    let currentFilter = 'all';
+
+    function switchTab(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + filter).classList.add('active');
+      renderContests();
+    }
+
+    async function loadContests() {
+      try {
+        allContests = await api('/contests');
+        renderContests();
+      } catch (e) {
+        document.getElementById('contests-list').innerHTML = '<p class="card-text">Failed to load contests</p>';
+      }
+    }
+
+    function renderContests() {
+      const container = document.getElementById('contests-list');
+      let contests = allContests;
+
+      if (currentFilter !== 'all') {
+        contests = contests.filter(c => c.status === currentFilter);
+      }
+
+      if (contests.length === 0) {
+        container.innerHTML = `<p class="card-text" style="text-align: center; padding: 40px;">No ${currentFilter === 'all' ? '' : currentFilter} contests found</p>`;
+        return;
+      }
+
+      container.innerHTML = contests.map(c => {
+        const start = new Date(c.start_time);
+        const end = new Date(c.end_time);
+        const now = new Date();
+        let timeText = '';
+        let badgeClass = '';
+
+        if (c.status === 'ongoing') {
+          const minsLeft = Math.ceil((end - now) / 60000);
+          timeText = `⏱️ Ends in ${minsLeft} min`;
+          badgeClass = 'badge badge-hard';
+        } else if (c.status === 'upcoming') {
+          const minsUntil = Math.ceil((start - now) / 60000);
+          const hoursUntil = Math.floor(minsUntil / 60);
+          const remMins = minsUntil % 60;
+          timeText = `🕐 Starts in ${hoursUntil > 0 ? hoursUntil + 'h ' : ''}${remMins}m`;
+          badgeClass = 'badge badge-medium';
+        } else {
+          timeText = `✅ Ended ${formatDate(c.end_time)}`;
+          badgeClass = 'badge badge-easy';
+        }
+
+        return `
+          <div class="card contest-card" style="margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+                  <h3 style="font-size: 1.1rem; margin: 0;">${c.title}</h3>
+                  <span class="${badgeClass}" style="text-transform: capitalize;">${c.status}</span>
+                </div>
+                <p class="card-text" style="margin-bottom: 8px;">${c.description}</p>
+                <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-secondary);">
+                  <span>⏱️ ${c.duration_minutes} minutes</span>
+                  <span>👥 ${c.participant_count || 0} participants</span>
+                  <span>${timeText}</span>
+                </div>
+              <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
+                ${getContestActionButton(c)}
+              </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getContestActionButton(c) {
+      if (c.status === 'ongoing') {
+        return `<a href="/contest.html?id=${c.id}" class="btn btn-primary btn-sm">Enter Contest →</a>`;
+      }
+      if (c.status === 'upcoming') {
+        return `<button class="btn btn-secondary btn-sm" onclick="registerForContest(${c.id})">Register</button>`;
+      }
+      return `
+        <a href="/contest.html?id=${c.id}" class="btn btn-secondary btn-sm">View Results</a>
+        <a href="/contest.html?id=${c.id}&practice=1" class="btn btn-primary btn-sm">Practice →</a>
+      `;
+    }
+
+    async function registerForContest(id) {
+      if (!isLoggedIn()) {
+        showToast('Please sign in to register', 'error');
+        window.location.href = '/login.html';
+        return;
+      }
+      try {
+        await api(`/contests/${id}/register`, { method: 'POST' });
+        showToast('Registered successfully!', 'success');
+        loadContests();
+      } catch (e) {
+        // error handled by api()
+      }
+    }
+
+    loadContests();
+  </script>
+</body>
+</html>
